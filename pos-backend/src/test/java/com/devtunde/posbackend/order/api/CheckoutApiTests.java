@@ -1,13 +1,14 @@
 package com.devtunde.posbackend.order.api;
 
-import static org.assertj.core.api.Assertions.assertThat;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
-
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
 
-import org.junit.jupiter.api.DisplayName;
-import org.junit.jupiter.api.Test;
+import java.util.UUID;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 class CheckoutApiTests extends AbstractOrderTest {
 
@@ -266,10 +267,10 @@ class CheckoutApiTests extends AbstractOrderTest {
         assertThat(result.getResponse().getStatus()).isEqualTo(409);
 
         assertThat(jsonOf(result)
-                        .get("shortfalls")
-                        .get(0)
-                        .get("productPublicId")
-                        .asText())
+                .get("shortfalls")
+                .get(0)
+                .get("productPublicId")
+                .asText())
                 .isEqualTo(product);
 
         assertThat(jsonOf(result).get("shortfalls").get(0).get("requested").asInt())
@@ -358,10 +359,10 @@ class CheckoutApiTests extends AbstractOrderTest {
         stockAs(store, product, 10);
 
         String body = """
-                   {
-                       "lines": [%s]
-                   }
-                   """.formatted(line(product, 1));
+                {
+                    "lines": [%s]
+                }
+                """.formatted(line(product, 1));
 
         MvcResult result = checkout(cashier.token(), body);
 
@@ -447,5 +448,57 @@ class CheckoutApiTests extends AbstractOrderTest {
         MvcResult result = checkout(null, checkoutBody(line("00000000-0000-0000-0000-000000000009", 1), "CASH", ""));
 
         assertThat(result.getResponse().getStatus()).isEqualTo(401);
+    }
+
+    @Test
+    @DisplayName("A cash tendered on a gateway checkout: 400 — there is no counter there")
+    void cashTenderedOnGatewayCheckoutReturns400() throws Exception {
+
+        ManagedStore store = seedStore("Tendered Gateway Store " + UUID.randomUUID());
+        TillOperator cashier = employ(store.storeId(), "CASHIER", "Tendered Ringr One");
+        openSession(cashier.token());
+        String category = createCategoryAsAdmin("Tendered Gateway Category " + UUID.randomUUID());
+        String product = listProductAs(store, category, "Tendered Milk", "15000.00", "12000.00");
+        stockAs(store, product, 10);
+
+        MvcResult result = checkout(
+                cashier.token(),
+                checkoutBody(
+                        line(product, 1), "TRANSFER", ", \"paymentProvider\": \"PAYSTACK\", \"cashTendered\": 5000"));
+
+        assertThat(result.getResponse().getStatus()).isEqualTo(400);
+    }
+
+    @Test
+    @DisplayName("A negative cash tendered: 400")
+    void negativeCashTenderedReturns400() throws Exception {
+
+        ManagedStore store = seedStore("Tendered Negative Store " + UUID.randomUUID());
+        TillOperator cashier = employ(store.storeId(), "CASHIER", "Tendered Ringr Two");
+        openSession(cashier.token());
+        String category = createCategoryAsAdmin("Tendered Negative Category" + UUID.randomUUID());
+        String product = listProductAs(store, category, "Tendered Milk", "15000.00", "12000.00");
+        stockAs(store, product, 10);
+
+        MvcResult result = checkout(cashier.token(), checkoutBody(line(product, 1), "CASH", ", \"cashTendered\": -5"));
+
+        assertThat(result.getResponse().getStatus()).isEqualTo(400);
+    }
+
+    @Test
+    @DisplayName("A cash tendered on a cash checkout is accepted")
+    void cashTenderedOnCashCheckoutReturns201() throws Exception {
+
+        ManagedStore store = seedStore("Tendered Cash Store " + UUID.randomUUID());
+        TillOperator cashier = employ(store.storeId(), "CASHIER", "Tendered Ringr Three");
+        openSession(cashier.token());
+        String category = createCategoryAsAdmin("Tendered Cash Category " + UUID.randomUUID());
+        String product = listProductAs(store, category, "Tendered Milk", "15000.00", "12000.00");
+        stockAs(store, product, 10);
+
+        MvcResult result =
+                checkout(cashier.token(), checkoutBody(line(product, 1), "CASH", ", \"cashTendered\": 15000000"));
+
+        assertThat(result.getResponse().getStatus()).isEqualTo(201);
     }
 }

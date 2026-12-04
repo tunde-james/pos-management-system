@@ -1,19 +1,9 @@
 package com.devtunde.posbackend.store.api;
 
-import static org.hamcrest.Matchers.greaterThanOrEqualTo;
-import static org.hamcrest.Matchers.hasItem;
-import static org.hamcrest.Matchers.hasSize;
-import static org.hamcrest.Matchers.notNullValue;
-import static org.hamcrest.Matchers.nullValue;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
-
-import java.util.UUID;
-
+import com.devtunde.posbackend.AbstractIntegrationTest;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
@@ -22,11 +12,12 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 
-import org.junit.jupiter.api.DisplayName;
-import org.junit.jupiter.api.Test;
+import java.util.UUID;
 
-import com.devtunde.posbackend.AbstractIntegrationTest;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import static org.hamcrest.Matchers.*;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @SpringBootTest(
         properties = {"app.security.rate-limit.limit=1000" // high — 19 tests' login volume must not trip the limiter
@@ -56,13 +47,13 @@ class StoreApiTests extends AbstractIntegrationTest {
 
     private void signupUser(String email, String fullName) throws Exception {
         String body = """
-                      {
-                        "fullName": "%s",
-                        "email": "%s",
-                        "password": "%s",
-                        "phone": "08012345678"
-                      }
-                      """.formatted(fullName, email, PASSWORD);
+                {
+                  "fullName": "%s",
+                  "email": "%s",
+                  "password": "%s",
+                  "phone": "08012345678"
+                }
+                """.formatted(fullName, email, PASSWORD);
 
         mockMvc.perform(post("/api/v1/auth/signup")
                         .contentType(MediaType.APPLICATION_JSON)
@@ -72,11 +63,11 @@ class StoreApiTests extends AbstractIntegrationTest {
 
     private String loginJson(String email) throws Exception {
         String body = """
-                    {
-                        "email": "%s",
-                        "password": "%s"
-                    }
-                    """.formatted(email, PASSWORD);
+                {
+                    "email": "%s",
+                    "password": "%s"
+                }
+                """.formatted(email, PASSWORD);
 
         MvcResult result = mockMvc.perform(post("/api/v1/auth/login")
                         .contentType(MediaType.APPLICATION_JSON)
@@ -116,8 +107,10 @@ class StoreApiTests extends AbstractIntegrationTest {
         return loginForToken(email);
     }
 
-    /** A REAL user id to assign as store admin — ghost
-     * UUIDs would 400 (Q7), so tests create reality. */
+    /**
+     * A REAL user id to assign as store admin — ghost
+     * UUIDs would 400 (Q7), so tests create reality.
+     */
     private String anyManagerId() throws Exception {
         String email = uniqueEmail();
         signupUser(email, "Store Manager");
@@ -142,8 +135,10 @@ class StoreApiTests extends AbstractIntegrationTest {
                 """.formatted(brand, storeAdminPublicId, contactEmail);
     }
 
-    /** Arrangement helper for non-create tests: creates
-     * a store and returns its publicId. */
+    /**
+     * Arrangement helper for non-create tests: creates
+     * a store and returns its publicId.
+     */
     private String createStoreAsAdmin(String adminToken, String assignedPublicId, String brand, String contactEmail)
             throws Exception {
         MvcResult result = mockMvc.perform(post("/api/v1/stores")
@@ -493,20 +488,20 @@ class StoreApiTests extends AbstractIntegrationTest {
         String adminToken = adminToken();
 
         String body = """
-                    {
-                        "brand": "Early Bird Store",
-                        "storeType": "BRANCH",
-                        "storeAdminPublicId": "%s",
-                        "contact": {
-                            "address": "12 Market Road,Lagos",
-                            "phone": "08012345678",
-                            "email": "%s"
-                        },
-                        "openTime": "09:00:00",
-                        "closeTime": "17:00:00",
-                        "workingDays": ["MONDAY", "TUESDAY", "WEDNESDAY"]
-                    }
-                    """.formatted(anyManagerId(), uniqueStoreEmail());
+                {
+                    "brand": "Early Bird Store",
+                    "storeType": "BRANCH",
+                    "storeAdminPublicId": "%s",
+                    "contact": {
+                        "address": "12 Market Road,Lagos",
+                        "phone": "08012345678",
+                        "email": "%s"
+                    },
+                    "openTime": "09:00:00",
+                    "closeTime": "17:00:00",
+                    "workingDays": ["MONDAY", "TUESDAY", "WEDNESDAY"]
+                }
+                """.formatted(anyManagerId(), uniqueStoreEmail());
 
         mockMvc.perform(post("/api/v1/stores")
                         .header("Authorization", "Bearer " + adminToken)
@@ -540,12 +535,12 @@ class StoreApiTests extends AbstractIntegrationTest {
         String publicId = createStoreAsAdmin(adminToken, anyManagerId(), "Late Owl Store", uniqueStoreEmail());
 
         String body = """
-                     {
-                         "openTime": "08:30:00",
-                         "closeTime": "18:30:00",
-                         "workingDays": ["MONDAY", "SATURDAY"]
-                     }
-                     """.formatted();
+                {
+                    "openTime": "08:30:00",
+                    "closeTime": "18:30:00",
+                    "workingDays": ["MONDAY", "SATURDAY"]
+                }
+                """.formatted();
 
         mockMvc.perform(put("/api/v1/stores/" + publicId)
                         .header("Authorization", "Bearer " + adminToken)
@@ -564,10 +559,10 @@ class StoreApiTests extends AbstractIntegrationTest {
         String publicId = createStoreAsAdmin(adminToken, anyManagerId(), "Clearable Days Store", uniqueStoreEmail());
 
         String setDays = """
-                    {
-                        "workingDays": ["MONDAY", "TUESDAY"]
-                    }
-                    """.formatted();
+                {
+                    "workingDays": ["MONDAY", "TUESDAY"]
+                }
+                """.formatted();
         mockMvc.perform(put("/api/v1/stores/" + publicId)
                         .header("Authorization", "Bearer " + adminToken)
                         .contentType(MediaType.APPLICATION_JSON)
@@ -576,8 +571,8 @@ class StoreApiTests extends AbstractIntegrationTest {
                 .andExpect(jsonPath("$.workingDays", hasItem("TUESDAY")));
 
         String clearDays = """
-                     { "workingDays": [] }
-                     """.formatted();
+                { "workingDays": [] }
+                """.formatted();
         mockMvc.perform(put("/api/v1/stores/" + publicId)
                         .header("Authorization", "Bearer " + adminToken)
                         .contentType(MediaType.APPLICATION_JSON)
@@ -593,10 +588,10 @@ class StoreApiTests extends AbstractIntegrationTest {
         String publicId = createStoreAsAdmin(adminToken, anyManagerId(), "Bad Days Store", uniqueStoreEmail());
 
         String body = """
-                    {
-                        "workingDays": ["MONDAYY"]
-                    }
-                    """.formatted();
+                {
+                    "workingDays": ["MONDAYY"]
+                }
+                """.formatted();
 
         mockMvc.perform(put("/api/v1/stores/" + publicId)
                         .header("Authorization", "Bearer " + adminToken)
@@ -612,11 +607,11 @@ class StoreApiTests extends AbstractIntegrationTest {
         String publicId = createStoreAsAdmin(adminToken, anyManagerId(), "Time Warp Store", uniqueStoreEmail());
 
         String body = """
-                    {
-                        "openTime": "17:00:00",
-                        "closeTime": "09:00:00"
-                    }
-                    """.formatted();
+                {
+                    "openTime": "17:00:00",
+                    "closeTime": "09:00:00"
+                }
+                """.formatted();
 
         mockMvc.perform(put("/api/v1/stores/" + publicId)
                         .header("Authorization", "Bearer " + adminToken)
@@ -813,10 +808,10 @@ class StoreApiTests extends AbstractIntegrationTest {
         String publicId = createStoreAsAdmin(adminToken, anyManagerId(), "Put Close Guard Store", uniqueStoreEmail());
 
         String body = """
-                    {
-                        "status": "CLOSED"
-                    }
-                    """.formatted();
+                {
+                    "status": "CLOSED"
+                }
+                """.formatted();
 
         mockMvc.perform(put("/api/v1/stores/" + publicId)
                         .header("Authorization", "Bearer " + adminToken)
@@ -833,11 +828,11 @@ class StoreApiTests extends AbstractIntegrationTest {
         String publicId = createStoreAsAdmin(adminToken, anyManagerId(), "Effective Hours Store", uniqueStoreEmail());
 
         String setHours = """
-                    {
-                        "openTime": "09:00:00",
-                        "closeTime": "17:00:00"
-                    }
-                    """.formatted();
+                {
+                    "openTime": "09:00:00",
+                    "closeTime": "17:00:00"
+                }
+                """.formatted();
 
         mockMvc.perform(put("/api/v1/stores/" + publicId)
                         .header("Authorization", "Bearer " + adminToken)
@@ -846,10 +841,10 @@ class StoreApiTests extends AbstractIntegrationTest {
                 .andExpect(status().isOk());
 
         String badOpen = """
-                    {
-                        "openTime": "18:00:00"
-                    }
-                    """.formatted();
+                {
+                    "openTime": "18:00:00"
+                }
+                """.formatted();
 
         mockMvc.perform(put("/api/v1/stores/" + publicId)
                         .header("Authorization", "Bearer " + adminToken)
@@ -867,11 +862,11 @@ class StoreApiTests extends AbstractIntegrationTest {
                 createStoreAsAdmin(adminToken, anyManagerId(), "Effective Hours Store Two", uniqueStoreEmail());
 
         String setHours = """
-                    {
-                        "openTime": "09:00:00",
-                        "closeTime": "17:00:00"
-                    }
-                    """.formatted();
+                {
+                    "openTime": "09:00:00",
+                    "closeTime": "17:00:00"
+                }
+                """.formatted();
 
         mockMvc.perform(put("/api/v1/stores/" + publicId)
                         .header("Authorization", "Bearer " + adminToken)
@@ -880,10 +875,10 @@ class StoreApiTests extends AbstractIntegrationTest {
                 .andExpect(status().isOk());
 
         String goodOpen = """
-                    {
-                        "openTime": "10:00:00"
-                    }
-                    """.formatted();
+                {
+                    "openTime": "10:00:00"
+                }
+                """.formatted();
 
         mockMvc.perform(put("/api/v1/stores/" + publicId)
                         .header("Authorization", "Bearer " + adminToken)
@@ -901,15 +896,44 @@ class StoreApiTests extends AbstractIntegrationTest {
         String publicId = createStoreAsAdmin(adminToken, anyManagerId(), "Precise Hours Store", uniqueStoreEmail());
 
         String body = """
-                    {
-                        "openTime": "09:00:00.100"
-                    }
-                    """.formatted();
+                {
+                    "openTime": "09:00:00.100"
+                }
+                """.formatted();
 
         mockMvc.perform(put("/api/v1/stores/" + publicId)
                         .header("Authorization", "Bearer " + adminToken)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(body))
                 .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    @DisplayName("An admin can set RC and TIN on a store")
+    void storeUpdateAcceptsRcAndTin() throws Exception {
+
+        String adminToken = adminToken();
+        String publicId = createStoreAsAdmin(adminToken, anyManagerId(), "RcTin Store", uniqueStoreEmail());
+
+        mockMvc.perform(put("/api/v1/stores/" + publicId)
+                        .header("Authorization", "Bearer " + adminToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"rcNumber\": \"123456\", \"tin\": \"12345678-00001\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.rcNumber").value("123456"))
+                .andExpect(jsonPath("$.tin").value("12345678-00001"));
+    }
+
+    @Test
+    @DisplayName("A fresh store reads back null RC and TIN")
+    void storeWithoutRcAndTinReadsBackNull() throws Exception {
+
+        String adminToken = adminToken();
+        String publicId = createStoreAsAdmin(adminToken, anyManagerId(), "Bare Store", uniqueStoreEmail());
+
+        mockMvc.perform(get("/api/v1/stores/" + publicId).header("Authorization", "Bearer " + adminToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.rcNumber").doesNotExist())
+                .andExpect(jsonPath("$.tin").doesNotExist());
     }
 }

@@ -1,20 +1,19 @@
 package com.devtunde.posbackend.store.api.dto;
 
-import java.time.DayOfWeek;
-import java.time.LocalTime;
-import java.util.List;
-import java.util.UUID;
-
+import com.devtunde.posbackend.common.api.validation.ValidPhoneNumber;
+import com.devtunde.posbackend.store.api.StoreStatus;
+import com.devtunde.posbackend.store.api.StoreType;
+import com.fasterxml.jackson.annotation.JsonFormat;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 
-import com.devtunde.posbackend.common.api.validation.ValidPhoneNumber;
-import com.devtunde.posbackend.store.api.StoreStatus;
-import com.devtunde.posbackend.store.api.StoreType;
-import com.fasterxml.jackson.annotation.JsonFormat;
+import java.time.DayOfWeek;
+import java.time.LocalTime;
+import java.util.List;
+import java.util.UUID;
 
 public record StoreUpdateRequest(
         @Pattern(regexp = "(?U)(?s).*\\S.*", message = "Brand must not be blank")
@@ -31,6 +30,10 @@ public record StoreUpdateRequest(
         UUID storeAdminPublicId,
 
         @Valid Contact contact,
+
+        @Size(max = 32) String rcNumber,
+
+        @Size(max = 64) String tin,
 
         @JsonFormat(pattern = "HH:mm[:ss]") LocalTime openTime,
 
@@ -51,5 +54,6 @@ public record StoreUpdateRequest(
             @Email(
                     regexp = "^[A-Za-z0-9+_.-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}$",
                     message = "Please provide a valid contact email address")
-            String email) {}
+            String email) {
+    }
 }

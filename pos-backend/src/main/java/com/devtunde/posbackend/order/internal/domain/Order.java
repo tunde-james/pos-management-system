@@ -1,28 +1,13 @@
 package com.devtunde.posbackend.order.internal.domain;
 
-import java.time.LocalDateTime;
-import java.util.UUID;
-
-import jakarta.persistence.Column;
-import jakarta.persistence.Entity;
-import jakarta.persistence.EnumType;
-import jakarta.persistence.Enumerated;
-import jakarta.persistence.GeneratedValue;
-import jakarta.persistence.GenerationType;
-import jakarta.persistence.Id;
-import jakarta.persistence.PrePersist;
-import jakarta.persistence.PreUpdate;
-import jakarta.persistence.Table;
-
+import com.devtunde.posbackend.payments.api.PaymentProvider;
+import jakarta.persistence.*;
+import lombok.*;
 import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
 
-import com.devtunde.posbackend.payments.api.PaymentProvider;
-import lombok.AccessLevel;
-import lombok.EqualsAndHashCode;
-import lombok.Getter;
-import lombok.NoArgsConstructor;
-import lombok.ToString;
+import java.time.LocalDateTime;
+import java.util.UUID;
 
 @Entity
 @Table(name = "orders")
@@ -68,6 +53,9 @@ public class Order {
 
     @Column(name = "total_kobo", nullable = false)
     private long totalKobo;
+
+    @Column(name = "cash_tendered_kobo")
+    private Long cashTenderedKobo;
 
     @Column(name = "paid_at")
     private LocalDateTime paidAt;
@@ -158,7 +146,12 @@ public class Order {
     }
 
     public void assignOrderNumber(String orderNumber) {
+
         this.orderNumber = orderNumber;
+    }
+
+    public void recordCashTendered(long kobo) {
+        this.cashTenderedKobo = kobo;
     }
 
     public boolean isAlive() {

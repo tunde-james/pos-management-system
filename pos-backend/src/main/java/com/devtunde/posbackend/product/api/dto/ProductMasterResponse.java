@@ -11,5 +11,7 @@ public record ProductMasterResponse(
         String brand,
         String image,
         CategoryRef category,
+        boolean taxExempt,
         LocalDateTime createdAt,
-        LocalDateTime updatedAt) {}
+        LocalDateTime updatedAt) {
+}
