@@ -80,3 +80,5 @@ app:
         api-key: ${MONNIFY_API_KEY:}
         secret-key: ${MONNIFY_SECRET_KEY:}
         contract-code: ${MONNIFY_CONTRACT_CODE:}
+  tax:
+    vat-rate: 7.5

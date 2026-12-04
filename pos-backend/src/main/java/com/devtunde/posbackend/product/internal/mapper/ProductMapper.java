@@ -1,20 +1,15 @@
 package com.devtunde.posbackend.product.internal.mapper;
 
-import java.util.List;
-
+import com.devtunde.posbackend.product.api.dto.*;
+import com.devtunde.posbackend.product.internal.domain.Category;
+import com.devtunde.posbackend.product.internal.domain.Product;
+import com.devtunde.posbackend.product.internal.domain.StoreProduct;
 import org.mapstruct.Mapper;
 import org.mapstruct.Mapping;
 import org.mapstruct.MappingTarget;
 import org.mapstruct.NullValuePropertyMappingStrategy;
 
-import com.devtunde.posbackend.product.api.dto.CategoryRef;
-import com.devtunde.posbackend.product.api.dto.ListingPriceUpdateRequest;
-import com.devtunde.posbackend.product.api.dto.ProductMasterResponse;
-import com.devtunde.posbackend.product.api.dto.ProductMasterUpdateRequest;
-import com.devtunde.posbackend.product.api.dto.ProductResponse;
-import com.devtunde.posbackend.product.internal.domain.Category;
-import com.devtunde.posbackend.product.internal.domain.Product;
-import com.devtunde.posbackend.product.internal.domain.StoreProduct;
+import java.util.List;
 
 @Mapper(componentModel = "spring", nullValuePropertyMappingStrategy = NullValuePropertyMappingStrategy.IGNORE)
 public interface ProductMapper {
@@ -30,6 +25,7 @@ public interface ProductMapper {
     @Mapping(target = "brand", source = "product.brand")
     @Mapping(target = "image", source = "product.image")
     @Mapping(target = "category", source = "product.category")
+    @Mapping(target = "taxExempt", source = "product.taxExempt")
     ProductResponse toResponse(StoreProduct listing);
 
     List<ProductResponse> toResponses(List<StoreProduct> listings);

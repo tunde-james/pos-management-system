@@ -7,10 +7,12 @@
 #   - Docker stack up with the Order module: docker compose up -d --build
 #   - Seeded chain admin exists: admin@devtunde.com / Password123!
 #
-# Contract (ticket 0016):
+# Contract (ticket 0016 + 0018 paper receipt profile):
 #   - Only CASHIER + MANAGER operate the till (title gate, Q1).
 #   - One non-CLOSED session per operator, chain-wide (Q9).
 #   - The session inherits the operator's employing store.
+#   - Each open session is minted a unique till number (T-0000NN) — the
+#     paper receipt's till line; numbers never repeat, chain-wide.
 #
 # `# Expected:` labels the status each request proves.
 # Tokens expire after 15 MINUTES — re-send the setup from the top.
@@ -103,7 +105,8 @@ Content-Type: application/json
 ### 7 — THE HAPPY PATH: the cashier opens a session
 # @name session
 # Expected: 201 — status ACTIVE, storePublicId = the employing store,
-# closedAt absent
+# closedAt absent, tillNumber "T-0000NN" (0018: minted chain-wide when the
+# session opens; the paper receipt prints it as its till line)
 POST {{baseUrl}}/api/v1/sessions
 Authorization: Bearer {{cashierLogin.response.body.accessToken}}
 

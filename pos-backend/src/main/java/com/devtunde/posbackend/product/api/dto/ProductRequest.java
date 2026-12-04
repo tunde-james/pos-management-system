@@ -26,4 +26,6 @@ public record ProductRequest(
         BigDecimal sellingPrice,
 
         @DecimalMin(value = "0.00") @DecimalMax(value = "100.00") @Digits(integer = 3, fraction = 2)
-        BigDecimal discountPercentage) {}
+        BigDecimal discountPercentage,
+
+        Boolean taxExempt) {}

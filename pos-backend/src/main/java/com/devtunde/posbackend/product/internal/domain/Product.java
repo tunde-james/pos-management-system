@@ -50,6 +50,10 @@ public class Product {
     private String sku;
 
     @Setter
+    @Column(nullable = false)
+    private boolean taxExempt;
+
+    @Setter
     @Column(length = 2000)
     private String description;
 

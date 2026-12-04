@@ -20,6 +20,9 @@
 #     {{$timestamp}} each run; the SKU reuses its master in the fresh store.
 #   - Master updates touch ITEM fields only — prices live on listings, and
 #     sku is structurally immutable (no setter, no update record component).
+#   - taxExempt may be patched (0018 paper receipt profile): listings inherit
+#     the flag through the master, and each order line FREEZES it at sale time,
+#     so later patches never rewrite past receipts.
 #     An all-null patch is rejected (400 Empty patch) — a patch must
 #     change something.
 #   - Expected codes: 200 updated (ProductMasterResponse — NO price keys),
@@ -195,4 +198,25 @@ Authorization: Bearer {{adminLogin.response.body.accessToken}}
 
 {
   "name": "This product name is deliberately and explicitly far too long to be legal under any reading of the validation contract because the validation layer caps names at two hundred characters exactly and this particular sentence has been engineered with absolutely no other purpose than to blow straight past that limit with room to spare"
+}
+
+### 16 — Toggle the master's tax flag ON (0018 paper receipt profile)
+# Expected: 200 — taxExempt true in the ProductMasterResponse; new sales of
+# this item freeze the exemption onto their order lines (no VAT on receipts)
+PATCH {{productUrl}}/{{listOk.response.body.publicId}}
+Content-Type: application/json
+Authorization: Bearer {{adminLogin.response.body.accessToken}}
+
+{
+  "taxExempt": true
+}
+
+### 17 — Toggle it back OFF
+# Expected: 200 — taxExempt false; VAT returns for sales rung after this patch
+PATCH {{productUrl}}/{{listOk.response.body.publicId}}
+Content-Type: application/json
+Authorization: Bearer {{adminLogin.response.body.accessToken}}
+
+{
+  "taxExempt": false
 }

@@ -303,6 +303,28 @@ Authorization: Bearer {{adminLogin.response.body.accessToken}}
   "closeTime": "09:00:00"
 }
 
+### 23b — Set the business identity for the paper receipt (0018)
+# Expected: 200 — rcNumber "123456", tin "12345678-00001"; receipts for this
+# store now print both lines
+PUT {{storeUrl}}/{{createStore.response.body.publicId}}
+Content-Type: application/json
+Authorization: Bearer {{adminLogin.response.body.accessToken}}
+
+{
+  "rcNumber": "123456",
+  "tin": "12345678-00001"
+}
+
+### 23c — rcNumber over 32 characters (0018)
+# Expected: 400 — field error on "rcNumber" (@Size max 32)
+PUT {{storeUrl}}/{{createStore.response.body.publicId}}
+Content-Type: application/json
+Authorization: Bearer {{adminLogin.response.body.accessToken}}
+
+{
+  "rcNumber": "012345678901234567890123456789012"
+}
+
 ### 24 — Close the store (the ONE legal closing door)
 # Expected: 204 — status → CLOSED; the admin's seat is released
 DELETE {{storeUrl}}/{{createStore.response.body.publicId}}

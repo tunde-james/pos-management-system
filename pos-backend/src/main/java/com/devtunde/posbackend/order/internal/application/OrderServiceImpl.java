@@ -1,16 +1,5 @@
 package com.devtunde.posbackend.order.internal.application;
 
-import java.math.BigDecimal;
-import java.time.LocalDateTime;
-import java.util.ArrayList;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.UUID;
-
-import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
-
 import com.devtunde.posbackend.auth.api.UserAccountService;
 import com.devtunde.posbackend.auth.api.UserRole;
 import com.devtunde.posbackend.auth.api.dto.UserViewResponse;
@@ -23,38 +12,24 @@ import com.devtunde.posbackend.inventory.api.InventoryService;
 import com.devtunde.posbackend.inventory.api.dto.SaleLine;
 import com.devtunde.posbackend.inventory.api.dto.SaleOutcome;
 import com.devtunde.posbackend.order.api.OrderService;
-import com.devtunde.posbackend.order.api.dto.CheckoutRequest;
-import com.devtunde.posbackend.order.api.dto.OrderLineResponse;
-import com.devtunde.posbackend.order.api.dto.OrderResponse;
-import com.devtunde.posbackend.order.api.dto.ReceiptResponse;
-import com.devtunde.posbackend.order.api.dto.ShortfallView;
-import com.devtunde.posbackend.order.api.dto.TrayItemResponse;
-import com.devtunde.posbackend.order.api.exception.CashGatewayNotAllowedException;
-import com.devtunde.posbackend.order.api.exception.CheckoutInvalidException;
-import com.devtunde.posbackend.order.api.exception.CheckoutShortfallException;
-import com.devtunde.posbackend.order.api.exception.OrderAccessDeniedException;
-import com.devtunde.posbackend.order.api.exception.OrderNotFoundException;
-import com.devtunde.posbackend.order.api.exception.OrderNotPaidException;
-import com.devtunde.posbackend.order.api.exception.SessionConflictException;
+import com.devtunde.posbackend.order.api.dto.*;
+import com.devtunde.posbackend.order.api.exception.*;
 import com.devtunde.posbackend.order.internal.KoboFormatter;
-import com.devtunde.posbackend.order.internal.domain.Order;
-import com.devtunde.posbackend.order.internal.domain.OrderLine;
-import com.devtunde.posbackend.order.internal.domain.OrderStatus;
-import com.devtunde.posbackend.order.internal.domain.OrderStatusReason;
-import com.devtunde.posbackend.order.internal.domain.PaymentMethod;
-import com.devtunde.posbackend.order.internal.domain.Refund;
-import com.devtunde.posbackend.order.internal.domain.SessionStatus;
-import com.devtunde.posbackend.order.internal.domain.TillSession;
-import com.devtunde.posbackend.order.internal.persistence.OrderLineRepository;
-import com.devtunde.posbackend.order.internal.persistence.OrderRepository;
-import com.devtunde.posbackend.order.internal.persistence.RefundLineRepository;
-import com.devtunde.posbackend.order.internal.persistence.RefundRepository;
-import com.devtunde.posbackend.order.internal.persistence.TillSessionRepository;
+import com.devtunde.posbackend.order.internal.VatCalculator;
+import com.devtunde.posbackend.order.internal.config.TaxProperties;
+import com.devtunde.posbackend.order.internal.domain.*;
+import com.devtunde.posbackend.order.internal.persistence.*;
 import com.devtunde.posbackend.payments.api.PaymentProvider;
 import com.devtunde.posbackend.product.api.ProductService;
 import com.devtunde.posbackend.product.api.dto.StoreProductSaleView;
 import com.devtunde.posbackend.store.api.StoreService;
 import com.devtunde.posbackend.store.api.dto.StoreApiResponse;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.math.BigDecimal;
+import java.time.LocalDateTime;
+import java.util.*;
 
 @Service
 public class OrderServiceImpl implements OrderService {
@@ -74,6 +49,7 @@ public class OrderServiceImpl implements OrderService {
     private final PendingPaymentService pendingPaymentService;
     private final RefundRepository refundRepository;
     private final RefundLineRepository refundLineRepository;
+    private final TaxProperties taxProperties;
 
     public OrderServiceImpl(
             OrderRepository orderRepository,
@@ -90,7 +66,8 @@ public class OrderServiceImpl implements OrderService {
             KoboFormatter koboFormatter,
             PendingPaymentService pendingPaymentService,
             RefundRepository refundRepository,
-            RefundLineRepository refundLineRepository) {
+            RefundLineRepository refundLineRepository,
+            TaxProperties taxProperties) {
 
         this.orderRepository = orderRepository;
         this.orderLineRepository = orderLineRepository;
@@ -107,6 +84,7 @@ public class OrderServiceImpl implements OrderService {
         this.pendingPaymentService = pendingPaymentService;
         this.refundRepository = refundRepository;
         this.refundLineRepository = refundLineRepository;
+        this.taxProperties = taxProperties;
     }
 
     @Override
@@ -131,10 +109,11 @@ public class OrderServiceImpl implements OrderService {
         UUID customerPublicId = resolveCustomer(request.customerPhone());
 
         Basket basket = snapshotBasket(session, request);
+        validateCashTendered(method, provider, request.cashTendered(), basket.totalKobo());
         String orderNumber = orderNumberAllocator.mint();
 
         if (provider == null) {
-            return settleAtCounter(session, customerPublicId, method, request.paymentReference(), orderNumber, basket);
+            return settleAtCounter(session, customerPublicId, method, request.paymentReference(), request.cashTendered(), orderNumber, basket);
         }
 
         return openGatewaySlip(session, customerPublicId, method, provider, orderNumber, basket);
@@ -223,19 +202,57 @@ public class OrderServiceImpl implements OrderService {
         StoreApiResponse store = storeService.getStoreByPublicId(session.getStoreId());
         UserViewResponse cashier = userAccountService.findByPublicId(session.getOperatorPublicId());
 
-        List<ReceiptResponse.Line> lines = orderLineRepository.findByOrderId(order.getId()).stream()
-                .map(line -> new ReceiptResponse.Line(
-                        line.getProductName(), line.getQuantity(), koboFormatter.format(line.getLineTotalKobo())))
-                .toList();
+        List<ReceiptResponse.Line> lines = new ArrayList<>();
+        long vatTotalKobo = 0L;
+
+        for (OrderLine orderLine : orderLineRepository.findByOrderId(order.getId())) {
+            long vatKobo = VatCalculator.vatKobo(
+                    orderLine.getLineTotalKobo(),
+                    taxProperties.vatRate(),
+                    orderLine.isTaxExempt());
+
+            if (vatKobo > 0) {
+                vatTotalKobo += vatKobo;
+            }
+
+            lines.add(new ReceiptResponse.Line(
+                    orderLine.getProductName(),
+                    orderLine.getQuantity(),
+                    koboFormatter.format(orderLine.getLineTotalKobo()),
+                    vatKobo > 0
+                            ? "VAT (" + taxProperties.vatRate() + "%) included: " + koboFormatter.format(vatKobo)
+                            : null));
+        }
+
+        String tendered = null;
+        String change = null;
+
+        if (order.getCashTenderedKobo() != null) {
+            tendered = koboFormatter.format(order.getCashTenderedKobo());
+            long changekobo = order.getCashTenderedKobo() - order.getTotalKobo();
+
+            if (changekobo > 0) {
+                change = koboFormatter.format(changekobo);
+            }
+        }
+
 
         return new ReceiptResponse(
-                order.getPublicId().toString(),
+                order.getOrderNumber(),
+                session.getTillNumber(),
                 store.brand(),
                 store.contact().address(),
+                store.rcNumber(),
+                store.tin(),
                 cashier.fullName(),
                 order.getPaymentMethod().name(),
                 order.getPaidAt(),
+
                 koboFormatter.format(order.getTotalKobo()),
+                tendered,
+                change,
+                vatTotalKobo > 0 ? "VAT included in total: " + koboFormatter.format(vatTotalKobo)
+                        : null,
                 lines);
     }
 
@@ -246,6 +263,7 @@ public class OrderServiceImpl implements OrderService {
             UUID customerPublicId,
             PaymentMethod method,
             String paymentReference,
+            Long cashTenderedKobo,
             String orderNumber,
             Basket basket) {
 
@@ -259,10 +277,29 @@ public class OrderServiceImpl implements OrderService {
         }
 
         Order order = Order.paid(session.getId(), customerPublicId, method, paymentReference, basket.totalKobo());
+        if (cashTenderedKobo != null) {
+            order.recordCashTendered(cashTenderedKobo);
+        }
+
         order.assignOrderNumber(orderNumber);
 
         saveOrder(order, basket.lines());
         return toResponse(order, session, basket.lines());
+    }
+
+    private void validateCashTendered(PaymentMethod method, PaymentProvider provider, Long cashTendered, long totalKobo) {
+
+        if (cashTendered == null) {
+            return;
+        }
+
+        if (method != PaymentMethod.CASH || provider != null) {
+            throw new CheckoutInvalidException("cashTendered is only accepted for cash sales at the counter.");
+        }
+
+        if (cashTendered < totalKobo) {
+            throw new CheckoutInvalidException("cashTendered must cover the order total.");
+        }
     }
 
     private OrderResponse openGatewaySlip(
@@ -352,7 +389,10 @@ public class OrderServiceImpl implements OrderService {
 
         for (OrderLineResponse line : lines) {
             orderLineRepository.save(OrderLine.of(
-                    order.getId(), line.productPublicId(), line.productName(), line.unitPriceKobo(), line.quantity()));
+                    order.getId(),
+                    line.productPublicId(),
+                    line.productName(), line.unitPriceKobo(),
+                    line.quantity(), line.taxExempt()));
         }
     }
 
@@ -366,7 +406,8 @@ public class OrderServiceImpl implements OrderService {
                         line.getQuantity(),
                         line.getLineTotalKobo(),
                         koboFormatter.format(line.getUnitPriceKobo()),
-                        koboFormatter.format(line.getLineTotalKobo())))
+                        koboFormatter.format(line.getLineTotalKobo()),
+                        line.isTaxExempt()))
                 .toList();
     }
 
@@ -399,7 +440,8 @@ public class OrderServiceImpl implements OrderService {
                     line.quantity(),
                     lineTotalKobo,
                     koboFormatter.format(unitPriceKobo),
-                    koboFormatter.format(lineTotalKobo)));
+                    koboFormatter.format(lineTotalKobo),
+                    view.taxExempt()));
         }
 
         return new Basket(lines, totalKobo, demandByProduct);
@@ -442,13 +484,13 @@ public class OrderServiceImpl implements OrderService {
         List<OrderResponse.RefundView> refundViews = refunds.isEmpty()
                 ? null
                 : refunds.stream()
-                        .map(refund -> new OrderResponse.RefundView(
-                                refund.getTotalKobo(),
-                                koboFormatter.format(refund.getTotalKobo()),
-                                refund.getReturnMethod(),
-                                refund.getProviderRefundReference(),
-                                refund.getRefundedAt()))
-                        .toList();
+                .map(refund -> new OrderResponse.RefundView(
+                        refund.getTotalKobo(),
+                        koboFormatter.format(refund.getTotalKobo()),
+                        refund.getReturnMethod(),
+                        refund.getProviderRefundReference(),
+                        refund.getRefundedAt()))
+                .toList();
 
         return new OrderResponse(
                 order.getPublicId(),
@@ -536,8 +578,10 @@ public class OrderServiceImpl implements OrderService {
         return naira.movePointRight(2).longValueExact();
     }
 
-    /** The frozen basket: what to show, what to
-     * charge, what to sell. */
+    /**
+     * The frozen basket: what to show, what to
+     * charge, what to sell.
+     */
     private record Basket(List<OrderLineResponse> lines, long totalKobo, Map<UUID, Integer> demandByProduct) {
 
         List<SaleLine> saleLines() {

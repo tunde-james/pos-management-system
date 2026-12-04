@@ -193,6 +193,25 @@ public abstract class AbstractOrderTest extends AbstractIntegrationTest {
     protected String listProductAs(
             ManagedStore store, String categoryPublicId, String name, String mrp, String sellingPrice)
             throws Exception {
+        return listProductAsWithTax(store, categoryPublicId, name, mrp, sellingPrice, false);
+    }
+
+    protected String listProductAsTaxExempt(
+            ManagedStore store, String categoryPublicId, String name, String mrp, String sellingPrice)
+            throws Exception {
+        return listProductAsWithTax(store, categoryPublicId, name, mrp, sellingPrice, true);
+    }
+
+    private String listProductAsWithTax(
+            ManagedStore store,
+            String categoryPublicId,
+            String name,
+            String mrp,
+            String sellingPrice,
+            boolean taxExempt)
+            throws Exception {
+
+        String taxFlag = taxExempt ? ",\n \"taxExempt\": true" : "";
 
         String body = """
                         {
@@ -203,9 +222,9 @@ public abstract class AbstractOrderTest extends AbstractIntegrationTest {
                             "image": "https://cdn.devtunde.com/item.png",
                             "categoryPublicId": "%s",
                             "mrp": %s,
-                            "sellingPrice": %s
+                            "sellingPrice": %s%s
                         }
-                        """.formatted(name, uniqueSku(), categoryPublicId, mrp, sellingPrice);
+                        """.formatted(name, uniqueSku(), categoryPublicId, mrp, sellingPrice, taxFlag);
 
         MvcResult result = mockMvc.perform(post("/api/v1/products/store/" + store.storeId())
                         .header("Authorization", "Bearer " + store.managerToken())

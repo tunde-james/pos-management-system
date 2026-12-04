@@ -1,25 +1,12 @@
 package com.devtunde.posbackend.order.internal.domain;
 
-import java.time.LocalDateTime;
-import java.util.UUID;
-
-import jakarta.persistence.Column;
-import jakarta.persistence.Entity;
-import jakarta.persistence.GeneratedValue;
-import jakarta.persistence.GenerationType;
-import jakarta.persistence.Id;
-import jakarta.persistence.PrePersist;
-import jakarta.persistence.PreUpdate;
-import jakarta.persistence.Table;
-
+import jakarta.persistence.*;
+import lombok.*;
 import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
 
-import lombok.AccessLevel;
-import lombok.EqualsAndHashCode;
-import lombok.Getter;
-import lombok.NoArgsConstructor;
-import lombok.ToString;
+import java.time.LocalDateTime;
+import java.util.UUID;
 
 @Entity
 @Table(name = "order_lines")
@@ -53,6 +40,9 @@ public class OrderLine {
     @Column(name = "line_total_kobo", nullable = false)
     private long lineTotalKobo;
 
+    @Column(name = "tax_exempt", nullable = false)
+    private boolean taxExempt;
+
     @Column(nullable = false, updatable = false)
     private java.time.LocalDateTime createdAt;
 
@@ -60,7 +50,7 @@ public class OrderLine {
     private java.time.LocalDateTime updatedAt;
 
     public static OrderLine of(
-            Long orderId, UUID productPublicId, String productName, long unitPriceKobo, int quantity) {
+            Long orderId, UUID productPublicId, String productName, long unitPriceKobo, int quantity, boolean taxExempt) {
 
         OrderLine line = new OrderLine();
         line.orderId = orderId;
@@ -69,6 +59,7 @@ public class OrderLine {
         line.unitPriceKobo = unitPriceKobo;
         line.quantity = quantity;
         line.lineTotalKobo = unitPriceKobo * quantity;
+        line.taxExempt = taxExempt;
 
         return line;
     }

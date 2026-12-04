@@ -1,11 +1,5 @@
 package com.devtunde.posbackend.order.internal.application;
 
-import java.util.UUID;
-
-import org.springframework.dao.DataIntegrityViolationException;
-import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
-
 import com.devtunde.posbackend.auth.api.UserAccountService;
 import com.devtunde.posbackend.auth.api.UserRole;
 import com.devtunde.posbackend.auth.api.dto.UserViewResponse;
@@ -20,6 +14,11 @@ import com.devtunde.posbackend.order.api.exception.SessionNotFoundException;
 import com.devtunde.posbackend.order.internal.domain.SessionStatus;
 import com.devtunde.posbackend.order.internal.domain.TillSession;
 import com.devtunde.posbackend.order.internal.persistence.TillSessionRepository;
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.util.UUID;
 
 @Service
 public class SessionServiceImpl implements SessionService {
@@ -27,15 +26,18 @@ public class SessionServiceImpl implements SessionService {
     private final TillSessionRepository tillSessionRepository;
     private final EmployeeService employeeService;
     private final UserAccountService userAccountService;
+    private final TillNumberAllocator tillNumberAllocator;
 
     public SessionServiceImpl(
             TillSessionRepository tillSessionRepository,
             EmployeeService employeeService,
-            UserAccountService userAccountService) {
+            UserAccountService userAccountService,
+            TillNumberAllocator tillNumberAllocator) {
 
         this.tillSessionRepository = tillSessionRepository;
         this.employeeService = employeeService;
         this.userAccountService = userAccountService;
+        this.tillNumberAllocator = tillNumberAllocator;
     }
 
     @Override
@@ -60,6 +62,7 @@ public class SessionServiceImpl implements SessionService {
         }
 
         TillSession session = TillSession.open(era.storePublicId(), caller.publicId());
+        session.assignTillNumber(tillNumberAllocator.mint());
 
         try {
 
@@ -164,6 +167,8 @@ public class SessionServiceImpl implements SessionService {
                 session.getOperatorPublicId(),
                 session.getStoreId(),
                 session.getOpenedAt(),
-                session.getClosedAt());
+                session.getClosedAt(),
+                session.getTillNumber());
+
     }
 }

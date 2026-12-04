@@ -1,27 +1,12 @@
 package com.devtunde.posbackend.order.internal.domain;
 
-import java.time.LocalDateTime;
-import java.util.UUID;
-
-import jakarta.persistence.Column;
-import jakarta.persistence.Entity;
-import jakarta.persistence.EnumType;
-import jakarta.persistence.Enumerated;
-import jakarta.persistence.GeneratedValue;
-import jakarta.persistence.GenerationType;
-import jakarta.persistence.Id;
-import jakarta.persistence.PrePersist;
-import jakarta.persistence.PreUpdate;
-import jakarta.persistence.Table;
-
+import jakarta.persistence.*;
+import lombok.*;
 import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
 
-import lombok.AccessLevel;
-import lombok.EqualsAndHashCode;
-import lombok.Getter;
-import lombok.NoArgsConstructor;
-import lombok.ToString;
+import java.time.LocalDateTime;
+import java.util.UUID;
 
 @Entity
 @Table(name = "till_sessions")
@@ -52,6 +37,9 @@ public class TillSession {
     @Column(nullable = false, length = 10)
     private SessionStatus status;
 
+    @Column(name = "till_number", unique = true, length = 16)
+    private String tillNumber;
+
     @Column(name = "opened_at", nullable = false, updatable = false)
     private LocalDateTime openedAt;
 
@@ -72,6 +60,10 @@ public class TillSession {
         session.status = SessionStatus.ACTIVE;
 
         return session;
+    }
+
+    public void assignTillNumber(String tillNumber) {
+        this.tillNumber = tillNumber;
     }
 
     public void lock() {
