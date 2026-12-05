@@ -223,8 +223,7 @@ class ReceiptProfileApiTests extends AbstractPaymentsTest {
 
         assertThat(secondReceipt.get("tillNo").asText()).matches("T-\\d{6}");
 
-        assertThat(firstReceipt.get("tillNo").asText())
-                .isNotEqualTo(secondReceipt.get("tillNo").asText());
+        assertThat(firstReceipt.get("tillNo").asText()).isNotEqualTo(secondReceipt.get("tillNo").asText());
     }
 
     @Test
@@ -237,5 +236,32 @@ class ReceiptProfileApiTests extends AbstractPaymentsTest {
         // 3,600,000 x 7.5 / 107.5 = 251,162.79 -> 251,163 kobo
 
         assertThat(r.get("lines").get(0).get("vatIncluded").asText()).isEqualTo("VAT (7.5%) included: ₦2511.63");
+    }
+
+    @Test
+    @DisplayName("A taxable line that rounds to zero VAT still prints its note")
+    void zeroRoundingTaxableLineStillPrintsNote() throws
+            Exception {
+
+        ManagedStore store = seedStore("Receipt Profile Penny Store " + UUID.randomUUID());
+        TillOperator cashier = employ(store.storeId(), "CASHIER", "Penny Ringr");
+        openSession(cashier.token());
+        String category = createCategoryAsAdmin("Receipt Profile Penny Category " + UUID.randomUUID());
+        String product = listProductAs(store, category, "Penny Milk", "15000.00", "0.01");
+        stockAs(store, product, 10);
+
+        MvcResult result = checkout(cashier.token(), checkoutBody(line(product, 1), "CASH", ""));
+
+        if (result.getResponse().getStatus() != 201) {
+            throw new IllegalStateException("expected 201 checkout, got " + result.getResponse().getStatus());
+        }
+
+        String orderPublicId = jsonOf(result).get("publicId").asText();
+
+        JsonNode r = receipt(adminToken(), orderPublicId);
+
+        // 1 kobo x 7.5 / 107.5 = 0.07 -> 0 kobo, but the line IS taxable
+        assertThat(r.get("lines").get(0).get("vatIncluded").asText()).isEqualTo("VAT (7.5%) included: ₦0.00");
+        assertThat(r.get("vatTotal").asText()).isEqualTo("VAT included in total: ₦0.00");
     }
 }

@@ -204,6 +204,7 @@ public class OrderServiceImpl implements OrderService {
 
         List<ReceiptResponse.Line> lines = new ArrayList<>();
         long vatTotalKobo = 0L;
+        boolean hasTaxableLine = false;
 
         for (OrderLine orderLine : orderLineRepository.findByOrderId(order.getId())) {
             long vatKobo = VatCalculator.vatKobo(
@@ -215,13 +216,17 @@ public class OrderServiceImpl implements OrderService {
                 vatTotalKobo += vatKobo;
             }
 
+            if (!orderLine.isTaxExempt()) {
+                hasTaxableLine = true;
+            }
+
             lines.add(new ReceiptResponse.Line(
                     orderLine.getProductName(),
                     orderLine.getQuantity(),
                     koboFormatter.format(orderLine.getLineTotalKobo()),
-                    vatKobo > 0
-                            ? "VAT (" + taxProperties.vatRate() + "%) included: " + koboFormatter.format(vatKobo)
-                            : null));
+                    orderLine.isTaxExempt()
+                            ? null
+                            : "VAT (" + taxProperties.vatRate() + "%) included: " + koboFormatter.format(vatKobo)));
         }
 
         String tendered = null;
@@ -251,7 +256,7 @@ public class OrderServiceImpl implements OrderService {
                 koboFormatter.format(order.getTotalKobo()),
                 tendered,
                 change,
-                vatTotalKobo > 0 ? "VAT included in total: " + koboFormatter.format(vatTotalKobo)
+                hasTaxableLine ? "VAT included in total: " + koboFormatter.format(vatTotalKobo)
                         : null,
                 lines);
     }

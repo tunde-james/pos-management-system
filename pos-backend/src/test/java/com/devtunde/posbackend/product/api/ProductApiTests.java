@@ -900,9 +900,24 @@ class ProductApiTests extends AbstractIntegrationTest {
                 .get("publicId")
                 .asText();
 
-        MvcResult listed = mockMvc.perform(get("/api/v1/products/store/" + store.storeId)
-                        .header("Authorization", "Bearer " + store.managerToken))
-                .andReturn();
+        MvcResult listed =
+                mockMvc.perform(get("/api/v1/products/store/" +
+                                store.storeId)
+                                .header("Authorization", "Bearer " + store.managerToken))
+                        .andExpect(status().isOk())
+                        .andReturn();
+        boolean foundExempt = false;
+        for (JsonNode item :
+                objectMapper.readTree(listed.getResponse().getContentAsString())) {
+            if
+            (item.get("publicId").asText().equals(exemptPublicId)) {
+                foundExempt = true;
+
+                org.assertj.core.api.Assertions.assertThat(item.get("taxExempt").asBoolean()).isTrue();
+            }
+        }
+
+        org.assertj.core.api.Assertions.assertThat(foundExempt).isTrue();
 
         for (JsonNode item : objectMapper.readTree(listed.getResponse().getContentAsString())) {
             if (item.get("publicId").asText().equals(exemptPublicId)) {
