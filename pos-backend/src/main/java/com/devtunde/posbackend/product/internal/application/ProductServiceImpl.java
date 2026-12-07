@@ -1,24 +1,10 @@
 package com.devtunde.posbackend.product.internal.application;
 
-import java.util.List;
-import java.util.Optional;
-import java.util.UUID;
-
-import org.springframework.context.ApplicationEventPublisher;
-import org.springframework.security.access.AccessDeniedException;
-import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
-
 import com.devtunde.posbackend.auth.api.UserAccountService;
 import com.devtunde.posbackend.auth.api.UserRole;
 import com.devtunde.posbackend.auth.api.dto.UserViewResponse;
 import com.devtunde.posbackend.product.api.ProductService;
-import com.devtunde.posbackend.product.api.dto.ListingPriceUpdateRequest;
-import com.devtunde.posbackend.product.api.dto.ProductMasterResponse;
-import com.devtunde.posbackend.product.api.dto.ProductMasterUpdateRequest;
-import com.devtunde.posbackend.product.api.dto.ProductRequest;
-import com.devtunde.posbackend.product.api.dto.ProductResponse;
-import com.devtunde.posbackend.product.api.dto.StoreProductSaleView;
+import com.devtunde.posbackend.product.api.dto.*;
 import com.devtunde.posbackend.product.api.event.StoreListingDelistedEvent;
 import com.devtunde.posbackend.product.api.exception.EmptyPatchException;
 import com.devtunde.posbackend.product.api.exception.ProductAlreadyListedException;
@@ -35,6 +21,14 @@ import com.devtunde.posbackend.store.api.StoreService;
 import com.devtunde.posbackend.store.api.StoreStatus;
 import com.devtunde.posbackend.store.api.dto.StoreApiResponse;
 import com.devtunde.posbackend.store.api.exception.StoreNotFoundException;
+import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
 
 @Service
 public class ProductServiceImpl implements ProductService {
@@ -178,16 +172,24 @@ public class ProductServiceImpl implements ProductService {
     }
 
     @Override
-    public Optional<StoreProductSaleView> findSaleView(UUID storeId, UUID productPublicId) {
+    @Transactional(readOnly = true)
+    public Optional<StoreProductSaleView>
+    findSaleView(UUID storeId, UUID productPublicId) {
 
         if (!isListed(storeId, productPublicId)) {
             return Optional.empty();
         }
 
         return storeProductRepository
-                .findByStoreIdAndProductPublicId(storeId, productPublicId)
-                .map(listing -> new StoreProductSaleView(
-                        productPublicId, productNameOf(productPublicId), listing.getSellingPrice()));
+                .findByStoreIdAndProductPublicId(storeId,
+                        productPublicId)
+                .map(listing -> new
+                        StoreProductSaleView(
+                        productPublicId,
+                        listing.getProduct().getName(),
+                        listing.getSellingPrice(),
+
+                        listing.getProduct().isTaxExempt()));
     }
 
     private StoreApiResponse requireStore(UUID storeId) {
@@ -214,8 +216,11 @@ public class ProductServiceImpl implements ProductService {
                     .findByPublicId(request.categoryPublicId())
                     .orElseThrow(UnknownCategoryException::new);
 
-            return productRepository.save(Product.create(
-                    request.name(), request.sku(), request.description(), request.brand(), request.image(), category));
+            Product master = Product.create(request.name(), request.sku(), request.description(), request.brand(), request.image(), category);
+
+            master.setTaxExempt(Boolean.TRUE.equals(request.taxExempt()));
+
+            return productRepository.save(master);
         });
     }
 }

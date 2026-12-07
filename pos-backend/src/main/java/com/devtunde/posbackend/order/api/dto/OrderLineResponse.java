@@ -9,4 +9,6 @@ public record OrderLineResponse(
         int quantity,
         long lineTotalKobo,
         String displayUnitPrice,
-        String displayLineTotal) {}
+        String displayLineTotal,
+        boolean taxExempt) {
+}

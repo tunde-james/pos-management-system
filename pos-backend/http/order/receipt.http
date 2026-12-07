@@ -7,13 +7,21 @@
 #   - Docker stack up with the Order module: docker compose up -d --build
 #   - Seeded chain admin exists: admin@devtunde.com / Password123!
 #
-# Contract (ticket 0016 + owner receipt amendment 2026-10-30):
+# Contract (ticket 0016 + owner receipt amendment 2026-10-30 + 0018 paper
+# receipt profile):
 #   - The CUSTOMER view: what they bought, how many, how much each,
 #     total — store name, cashier name, display strings for eyes.
 #     NO product ids, NO kobo, NO session ids (those live on the
 #     machine receipt, see get-order.http).
 #   - Same access rules as the machine view: serving operator, any
 #     seat admin, or the chain admin.
+#   - 0018 additions, all pre-formatted naira display strings:
+#       receiptNo = the ORDER number (O-0000NN), tillNo = the session's
+#       till number (T-0000NN), per-line vatIncluded "VAT (7.5%) included:
+#       ₦NNNN.NN" on taxable lines (null on exempt lines), vatTotal "VAT
+#       included in total: ₦NNNN.NN" (null when nothing taxable),
+#       tendered/change (null unless cash with a tender), rcNumber/tin
+#       (null when the store carries none).
 #
 # `# Expected:` labels the status each request proves.
 # Tokens expire after 15 MINUTES — re-send the setup from the top.
@@ -75,6 +83,18 @@ Content-Type: application/json
     "phone": "08012345678",
     "email": "ord-store-{{$timestamp}}@devtunde.com"
   }
+}
+
+### 4b — Setup: chain admin sets the store's business identity (0018)
+# Expected: 200 — rcNumber "123456", tin "12345678-00001"; the receipt
+# below prints both lines
+PUT {{baseUrl}}/api/v1/stores/{{store.response.body.publicId}}
+Authorization: Bearer {{adminLogin.response.body.accessToken}}
+Content-Type: application/json
+
+{
+  "rcNumber": "123456",
+  "tin": "12345678-00001"
 }
 
 ### 5 — Setup: seat admin hires a cashier (the password we send IS the password)
@@ -169,9 +189,13 @@ Content-Type: application/json
 }
 
 ### 12 — THE HAPPY PATH: the customer receipt for the printed screen
-# Expected: 200 — storeName = the store brand, cashierName "Probe Order
-# Cashier", paymentMethod CASH, lines[0]: name "Probe Milk 1L", quantity
-# 2, amount "₦24000.00", total "₦24000.00" — and NO kobo fields, NO
+# Expected: 200 — receiptNo "O-0000NN" (the order number), tillNo
+# "T-0000NN", storeName = the store brand, rcNumber "123456", tin
+# "12345678-00001", cashierName "Probe Order Cashier", paymentMethod CASH,
+# lines[0]: name "Probe Milk 1L", quantity 2, amount "₦24000.00",
+# vatIncluded "VAT (7.5%) included: ₦1674.42", vatTotal "VAT included in
+# total: ₦1674.42" (2,400,000 kobo x 7.5 / 107.5, half-up to whole kobo),
+# tendered null, change null, total "₦24000.00" — and NO kobo fields, NO
 # productPublicId anywhere (that is the machine view's job)
 GET {{baseUrl}}/api/v1/orders/{{order.response.body.publicId}}/receipt
 Authorization: Bearer {{cashierLogin.response.body.accessToken}}
@@ -225,3 +249,81 @@ Authorization: Bearer {{adminLogin.response.body.accessToken}}
 ### 19 — Anonymous read — no token at all
 # Expected: 401
 GET {{baseUrl}}/api/v1/orders/{{order.response.body.publicId}}/receipt
+
+### 20 — Setup: ring a cash sale WITH cashTendered (0018)
+# @name tenderedOrder
+# Expected: 201 — tendered ₦150,000.00 covers the ₦12,000.00 line
+POST {{baseUrl}}/api/v1/orders
+Authorization: Bearer {{cashierLogin.response.body.accessToken}}
+Content-Type: application/json
+
+{
+  "lines": [
+    {
+      "productPublicId": "{{listing.response.body.publicId}}",
+      "quantity": 1
+    }
+  ],
+  "paymentMethod": "CASH",
+  "cashTendered": 15000000
+}
+
+### 21 — The tendered receipt: tendered and change in naira (0018)
+# Expected: 200 — tendered "₦150000.00", change "₦138000.00" (₦150,000.00
+# tendered against a ₦12,000.00 line)
+GET {{baseUrl}}/api/v1/orders/{{tenderedOrder.response.body.publicId}}/receipt
+Authorization: Bearer {{cashierLogin.response.body.accessToken}}
+
+### 22 — Setup: list a TAX-EXEMPT product (0018)
+# @name exemptListing
+# Expected: 201
+POST {{baseUrl}}/api/v1/products/store/{{store.response.body.publicId}}
+Authorization: Bearer {{seatLogin.response.body.accessToken}}
+Content-Type: application/json
+
+{
+  "name": "Probe Rice 5kg",
+  "sku": "PROBE-EXEMPT-{{$timestamp}}",
+  "description": "Order probe exempt item",
+  "brand": "TestBrand",
+  "image": "https://cdn.devtunde.com/item.png",
+  "categoryPublicId": "{{category.response.body.publicId}}",
+  "mrp": 15000.00,
+  "sellingPrice": 12000.00,
+  "taxExempt": true
+}
+
+### 23 — Setup: stock the exempt shelf (5 units)
+# Expected: 201
+POST {{baseUrl}}/api/v1/stores/{{store.response.body.publicId}}/inventory
+Authorization: Bearer {{seatLogin.response.body.accessToken}}
+Content-Type: application/json
+
+{
+  "productPublicId": "{{exemptListing.response.body.publicId}}",
+  "quantity": 5,
+  "lowStockThreshold": 1
+}
+
+### 24 — Setup: ring an exempt sale (1 unit, cash)
+# @name exemptOrder
+# Expected: 201
+POST {{baseUrl}}/api/v1/orders
+Authorization: Bearer {{cashierLogin.response.body.accessToken}}
+Content-Type: application/json
+
+{
+  "lines": [
+    {
+      "productPublicId": "{{exemptListing.response.body.publicId}}",
+      "quantity": 1
+    }
+  ],
+  "paymentMethod": "CASH"
+}
+
+### 25 — The exempt receipt: no VAT note on the line, no vatTotal (0018)
+# Expected: 200 — lines[0].vatIncluded null, vatTotal null, amount
+# "₦12000.00", total "₦12000.00"
+GET {{baseUrl}}/api/v1/orders/{{exemptOrder.response.body.publicId}}/receipt
+Authorization: Bearer {{cashierLogin.response.body.accessToken}}

@@ -15,5 +15,7 @@ public record ProductResponse(
         BigDecimal mrp,
         BigDecimal sellingPrice,
         BigDecimal discountPercentage,
+        boolean taxExempt,
         LocalDateTime createdAt,
-        LocalDateTime updatedAt) {}
+        LocalDateTime updatedAt) {
+}

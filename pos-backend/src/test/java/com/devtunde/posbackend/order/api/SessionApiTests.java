@@ -1,13 +1,18 @@
 package com.devtunde.posbackend.order.api;
 
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.springframework.test.web.servlet.MvcResult;
+
+import java.util.HashSet;
+import java.util.Set;
+
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.matchesPattern;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
-
-import org.junit.jupiter.api.DisplayName;
-import org.junit.jupiter.api.Test;
 
 class SessionApiTests extends AbstractOrderTest {
 
@@ -250,5 +255,39 @@ class SessionApiTests extends AbstractOrderTest {
 
         mockMvc.perform(get("/api/v1/sessions/" + sessionId).header("Authorization", "Bearer " + stranger.token()))
                 .andExpect(status().isForbidden());
+    }
+
+    @Test
+    @DisplayName("An opened session carries its till number")
+    void openedSessionCarriesTillNumber() throws Exception {
+
+        ManagedStore store = seedStore("Till Number Store One");
+        TillOperator cashier = employ(store.storeId(), "CASHIER", "Till Ringr One");
+
+        mockMvc.perform(post("/api/v1/sessions")
+                        .header("Authorization",
+                                "Bearer " + cashier.token()))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.tillNumber", matchesPattern("T-\\d{6}")));
+    }
+
+    @Test
+    @DisplayName("Till numbers never repeat")
+    void tillNumbersNeverRepeat() throws Exception {
+
+        Set<String> tillNumbers = new HashSet<>();
+
+        for (int i = 1; i <= 3; i++) {
+            ManagedStore store = seedStore("Till Number Store " + i);
+            TillOperator cashier = employ(store.storeId(), "CASHIER", "Till Ringr " + i);
+            MvcResult result = mockMvc.perform(post("/api/v1/sessions")
+                            .header("Authorization", "Bearer " + cashier.token()))
+                    .andExpect(status().isCreated())
+                    .andReturn();
+
+            tillNumbers.add(jsonOf(result).get("tillNumber").asText());
+        }
+
+        assertThat(tillNumbers).hasSize(3);
     }
 }

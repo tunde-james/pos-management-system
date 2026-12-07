@@ -1,17 +1,10 @@
 package com.devtunde.posbackend.product.api;
 
-import static org.hamcrest.Matchers.greaterThanOrEqualTo;
-import static org.hamcrest.Matchers.hasItem;
-import static org.hamcrest.Matchers.notNullValue;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
-
-import java.util.UUID;
-
+import com.devtunde.posbackend.AbstractIntegrationTest;
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
@@ -20,11 +13,13 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 
-import org.junit.jupiter.api.DisplayName;
-import org.junit.jupiter.api.Test;
+import java.util.UUID;
 
-import com.devtunde.posbackend.AbstractIntegrationTest;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.*;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @SpringBootTest(
         properties = {"app.security.rate-limit.limit=1000" // high — 34 tests' login volume must not trip the limiter
@@ -54,13 +49,13 @@ class ProductApiTests extends AbstractIntegrationTest {
 
     private void signupUser(String email, String fullName) throws Exception {
         String body = """
-                        {
-                           "fullName": "%s",
-                           "email": "%s",
-                           "password": "%s",
-                           "phone": "08012345678"
-                        }
-                        """.formatted(fullName, email, PASSWORD);
+                {
+                   "fullName": "%s",
+                   "email": "%s",
+                   "password": "%s",
+                   "phone": "08012345678"
+                }
+                """.formatted(fullName, email, PASSWORD);
 
         mockMvc.perform(post("/api/v1/auth/signup")
                         .contentType(MediaType.APPLICATION_JSON)
@@ -70,11 +65,11 @@ class ProductApiTests extends AbstractIntegrationTest {
 
     private String loginJson(String email) throws Exception {
         String body = """
-                       {
-                           "email": "%s",
-                           "password": "%s"
-                       }
-                       """.formatted(email, PASSWORD);
+                {
+                    "email": "%s",
+                    "password": "%s"
+                }
+                """.formatted(email, PASSWORD);
 
         MvcResult result = mockMvc.perform(post("/api/v1/auth/login")
                         .contentType(MediaType.APPLICATION_JSON)
@@ -119,18 +114,18 @@ class ProductApiTests extends AbstractIntegrationTest {
     private String createStoreAsAdmin(String adminToken, String assignedPublicId, String brand, String contactEmail)
             throws Exception {
         String body = """
-                   {
-                       "brand": "%s",
-                       "description": "Catalog test store",
-                       "storeType": "BRANCH",
-                       "storeAdminPublicId": "%s",
-                       "contact": {
-                           "address": "12 Market Road, Lagos",
-                           "phone": "08012345678",
-                           "email": "%s"
-                       }
-                   }
-                   """.formatted(brand, assignedPublicId, contactEmail);
+                {
+                    "brand": "%s",
+                    "description": "Catalog test store",
+                    "storeType": "BRANCH",
+                    "storeAdminPublicId": "%s",
+                    "contact": {
+                        "address": "12 Market Road, Lagos",
+                        "phone": "08012345678",
+                        "email": "%s"
+                    }
+                }
+                """.formatted(brand, assignedPublicId, contactEmail);
 
         MvcResult result = mockMvc.perform(post("/api/v1/stores")
                         .header("Authorization", "Bearer " + adminToken)
@@ -145,8 +140,10 @@ class ProductApiTests extends AbstractIntegrationTest {
                 .asText();
     }
 
-    /** A store with its OWN admin — the pairing
-     * product tests need everywhere. */
+    /**
+     * A store with its OWN admin — the pairing
+     * product tests need everywhere.
+     */
     private static final class ManagedStore {
         final String managerToken;
         final String storeId;
@@ -173,10 +170,10 @@ class ProductApiTests extends AbstractIntegrationTest {
                         .header("Authorization", "Bearer " + adminToken)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
-                                   {
-                                       "name": "%s"
-                                   }
-                                    """.formatted(name)))
+                                {
+                                    "name": "%s"
+                                }
+                                """.formatted(name)))
                 .andExpect(status().isCreated())
                 .andReturn();
 
@@ -192,21 +189,23 @@ class ProductApiTests extends AbstractIntegrationTest {
 
     private String productBody(String name, String sku, String categoryPublicId, String mrp, String sellingPrice) {
         return """
-                   {
-                       "name": "%s",
-                       "sku": "%s",
-                       "description": "Test item for the catalog",
-                       "brand": "TestBrand",
-                       "image": "https://cdn.devtunde.com/item.png",
-                       "categoryPublicId": "%s",
-                       "mrp": %s,
-                       "sellingPrice": %s
-                   }
-                   """.formatted(name, sku, categoryPublicId, mrp, sellingPrice);
+                {
+                    "name": "%s",
+                    "sku": "%s",
+                    "description": "Test item for the catalog",
+                    "brand": "TestBrand",
+                    "image": "https://cdn.devtunde.com/item.png",
+                    "categoryPublicId": "%s",
+                    "mrp": %s,
+                    "sellingPrice": %s
+                }
+                """.formatted(name, sku, categoryPublicId, mrp, sellingPrice);
     }
 
-    /** Arrangement helper: a store admin lists one
-     * product, returns the product publicId. */
+    /**
+     * Arrangement helper: a store admin lists one
+     * product, returns the product publicId.
+     */
     private String listProductAs(ManagedStore store, String categoryPublicId, String name, String sku)
             throws Exception {
         MvcResult result = mockMvc.perform(post("/api/v1/products/store/" + store.storeId)
@@ -628,7 +627,7 @@ class ProductApiTests extends AbstractIntegrationTest {
     @Test
     @DisplayName("Reading another store's catalog is forbidden")
     void catalogReadForbiddenForOtherStoreAdmin() throws Exception {
-        String categoryPublicId = createCategoryAsAdmin("Toys");
+
         ManagedStore ownedStore = seedStore("Private Catalog Store");
         ManagedStore otherStore = seedStore("Prying Store");
 
@@ -647,11 +646,11 @@ class ProductApiTests extends AbstractIntegrationTest {
         String productPublicId = listProductAs(store, categoryPublicId, "Price Change Cola", uniqueSku());
 
         String body = """
-                   {
-                       "mrp": 20000.00,
-                       "sellingPrice": 18000.00
-                   }
-                   """.formatted();
+                {
+                    "mrp": 20000.00,
+                    "sellingPrice": 18000.00
+                }
+                """.formatted();
 
         mockMvc.perform(patch("/api/v1/products/store/" + store.storeId + "/" + productPublicId)
                         .header("Authorization", "Bearer " + store.managerToken)
@@ -867,5 +866,95 @@ class ProductApiTests extends AbstractIntegrationTest {
 
         mockMvc.perform(get("/api/v1/categories").header("Authorization", "Bearer " + store.managerToken))
                 .andExpect(status().isForbidden());
+    }
+
+    @Test
+    @DisplayName("The master accepts taxExempt; the default is false")
+    void masterCreateAcceptsTaxExempt() throws Exception {
+
+        String categoryPublicId = createCategoryAsAdmin("Tax Exempt Category");
+        ManagedStore store = seedStore("Tax Exempt Master Store");
+
+        String exemptBody = """
+                {
+                    "name": "Exempt Rice",
+                    "sku": "%s",
+                    "description": "Tax profile item",
+                    "brand": "TestBrand",
+                    "image": "https://cdn.devtunde.com/item.png",
+                    "categoryPublicId": "%s",
+                    "mrp": 15000.00,
+                    "sellingPrice": 12000.00,
+                    "taxExempt": true
+                }
+                """.formatted(uniqueSku(), categoryPublicId);
+
+        MvcResult created = mockMvc.perform(post("/api/v1/products/store/" + store.storeId)
+                        .header("Authorization", "Bearer " + store.managerToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(exemptBody))
+                .andExpect(status().isCreated())
+                .andReturn();
+        String exemptPublicId = objectMapper
+                .readTree(created.getResponse().getContentAsString())
+                .get("publicId")
+                .asText();
+
+        MvcResult listed =
+                mockMvc.perform(get("/api/v1/products/store/" +
+                                store.storeId)
+                                .header("Authorization", "Bearer " + store.managerToken))
+                        .andExpect(status().isOk())
+                        .andReturn();
+        boolean foundExempt = false;
+        for (JsonNode item :
+                objectMapper.readTree(listed.getResponse().getContentAsString())) {
+            if
+            (item.get("publicId").asText().equals(exemptPublicId)) {
+                foundExempt = true;
+
+                org.assertj.core.api.Assertions.assertThat(item.get("taxExempt").asBoolean()).isTrue();
+            }
+        }
+
+        org.assertj.core.api.Assertions.assertThat(foundExempt).isTrue();
+
+        for (JsonNode item : objectMapper.readTree(listed.getResponse().getContentAsString())) {
+            if (item.get("publicId").asText().equals(exemptPublicId)) {
+
+                assertThat(item.get("taxExempt").asBoolean()).isTrue();
+            }
+        }
+
+        String defaultSku = uniqueSku();
+        String defaultBody = """
+                {
+                     "name": "Default Rice",
+                     "sku": "%s",
+                     "description": "Tax profile item",
+                     "brand": "TestBrand",
+                     "image": "https://cdn.devtunde.com/item.png",
+                     "categoryPublicId": "%s",
+                     "mrp": 15000.00,
+                     "sellingPrice": 12000.00
+                }
+                """.formatted(defaultSku, categoryPublicId);
+    }
+
+    @Test
+    @DisplayName("The master update toggles taxExempt")
+    void masterUpdateTogglesTaxExempt() throws Exception {
+
+        String adminToken = adminToken();
+        String categoryPublicId = createCategoryAsAdmin("Tax Toggle Category");
+        ManagedStore store = seedStore("Tax Toggle Master Store");
+        String productPublicId = listProductAs(store, categoryPublicId, "Toggle Rice", uniqueSku());
+
+        mockMvc.perform(patch("/api/v1/products/" + productPublicId)
+                        .header("Authorization", "Bearer " + adminToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"taxExempt\": true}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.taxExempt").value(true));
     }
 }
